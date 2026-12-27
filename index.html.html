@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector Workspace — Precision AI Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            canvas: '#0b0f14',
+            surface: '#111720',
+            elevated: '#161f2b',
+            accent: '#7dd3fc',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-canvas: #0b0f14;
+      --bg-surface: #111720;
+      --bg-elevated: #161f2b;
+      --border-hairline: rgba(148, 179, 214, 0.22);
+      --border-subtle: rgba(148, 179, 214, 0.12);
+      --accent: #7dd3fc;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: #e6edf5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Subtle charcoal-slate drafting grid backdrop */
+    .drafting-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 179, 214, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 179, 214, 0.055) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 20%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 20%, #000 35%, transparent 100%);
+    }
+
+    .hairline {
+      border-color: var(--border-hairline);
+    }
+
+    .hairline-subtle {
+      border-color: var(--border-subtle);
+    }
+
+    /* Interactive preview Incognito transition */
+    .preview-shell {
+      transition: background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .preview-grid-layer {
+      background-image:
+        linear-gradient(to right, rgba(125, 211, 252, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(125, 211, 252, 0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
+      transition: opacity 320ms ease-out;
+    }
+
+    /* Smooth accordion content */
+    .faq-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .faq-item[data-open="true"] .faq-content {
+      grid-template-rows: 1fr;
+    }
+    .faq-inner {
+      overflow: hidden;
+    }
+    .faq-item[data-open="true"] .faq-chevron {
+      transform: rotate(180deg);
+    }
+    .faq-chevron {
+      transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Modal animation */
+    #production-modal {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease-out;
+    }
+    #production-modal[data-open="true"] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #production-modal .modal-card {
+      transform: translateY(10px) scale(0.98);
+      transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #production-modal[data-open="true"] .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    /* Scroll-linked parallax: restrained depth, with reduced-motion support */
+    .hero-parallax {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+      contain: paint;
+    }
+    .parallax-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(2px);
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+    .parallax-orb--one {
+      width: 30rem; height: 30rem; left: -13rem; top: 2rem;
+      background: radial-gradient(circle, rgba(56,189,248,.13), rgba(56,189,248,0) 68%);
+    }
+    .parallax-orb--two {
+      width: 34rem; height: 34rem; right: -15rem; top: 13rem;
+      background: radial-gradient(circle, rgba(99,102,241,.11), rgba(99,102,241,0) 68%);
+    }
+    .parallax-orb--three {
+      width: 22rem; height: 22rem; left: 42%; top: 29rem;
+      background: radial-gradient(circle, rgba(125,211,252,.07), rgba(125,211,252,0) 70%);
+    }
+    .hero-content {
+      position: relative;
+      z-index: 1;
+    }
+    [data-parallax] {
+      will-change: transform;
+      transform: translate3d(0, var(--parallax-y, 0px), 0);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-parallax] { transform: none !important; will-change: auto; }
+      .parallax-orb { display: none; }
+    }
+
+  </style>
+</head>
+<body class="relative min-h-screen bg-[#0b0f14] text-slate-100 selection:bg-sky-400/20 selection:text-sky-200">
+
+  <!-- Fixed Drafting Grid Background -->
+  <div class="drafting-grid pointer-events-none fixed inset-0 z-0"></div>
+  <div class="pointer-events-none fixed inset-x-0 top-0 z-0 h-[520px] bg-gradient-to-b from-sky-500/[0.06] via-transparent to-transparent"></div>
+
+  <!-- Glassmorphic Sticky Top Navbar (56px Height) -->
+  <header class="sticky top-0 z-40 h-14 w-full border-b hairline bg-[#0b0f14]/80 backdrop-blur-md">
+    <div class="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <!-- Brand -->
+      <a href="#top" class="flex shrink-0 items-center gap-2.5 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60 rounded-lg">
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-300/30 bg-[#161f2b] shadow-inner">
+          <svg class="h-4 w-4 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l8 13L20 6" />
+            <path d="M9 6l3 5 3-5" opacity="0.55" />
+          </svg>
+        </span>
+        <span class="text-sm font-semibold tracking-tight whitespace-nowrap">Vector Workspace</span>
+      </a>
+
+      <!-- Center Nav Links -->
+      <nav class="hidden items-center gap-7 text-sm text-slate-300 md:flex" aria-label="Primary navigation">
+        <a href="#features" class="transition-colors hover:text-sky-200 whitespace-nowrap">Features</a>
+        <a href="#models" class="transition-colors hover:text-sky-200 whitespace-nowrap">Models</a>
+        <a href="#plans" class="transition-colors hover:text-sky-200 whitespace-nowrap">Plans</a>
+        <a href="#roadmap" class="transition-colors hover:text-sky-200 whitespace-nowrap">Launch Roadmap</a>
+        <a href="#faq" class="transition-colors hover:text-sky-200 whitespace-nowrap">FAQ</a>
+      </nav>
+
+      <!-- CTA Button -->
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          data-open-modal
+          class="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-sky-300/40 bg-sky-400/15 px-4 text-sm font-medium text-sky-100 transition-colors hover:border-sky-300/70 hover:bg-sky-400/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
+        >
+          <span>Open Vector Workspace</span>
+          <svg class="h-3.5 w-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="relative z-10">
+
+    <!-- 1. Hero Section -->
+    <section class="relative isolate mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:pb-28">
+      <div class="hero-parallax" aria-hidden="true">
+        <div class="parallax-orb parallax-orb--one" data-parallax="0.16"></div>
+        <div class="parallax-orb parallax-orb--two" data-parallax="0.10"></div>
+        <div class="parallax-orb parallax-orb--three" data-parallax="0.22"></div>
+      </div>
+      <div class="hero-content">
+      <div class="mx-auto max-w-3xl text-center">
+        <!-- Pill Badge -->
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border hairline bg-[#111720]/90 px-3.5 py-1.5 text-xs font-medium text-slate-200 shadow-sm">
+          <span class="relative flex h-2 w-2">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-300 opacity-75"></span>
+            <span class="relative inline-flex h-2 w-2 rounded-full bg-sky-300"></span>
+          </span>
+          <span>Coming Soon &middot; Final Pre-Ship</span>
+        </div>
+
+        <!-- Headline -->
+        <h1 class="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
+          Precision AI workspace.
+          <span class="block text-sky-300">Built off the record.</span>
+        </h1>
+
+        <!-- Subheading -->
+        <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+          Engineered around a zero-reflow overlay architecture, ephemeral <strong class="font-medium text-slate-100">Incognito stealth drafting</strong>, offline-resilient streaming, and integrated developer &amp; research tools &mdash; all anchored to a crisp 56px header and 800px reading column.
+        </p>
+
+        <!-- CTAs -->
+        <div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            data-open-modal
+            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-sky-300/60 bg-sky-300 px-6 text-sm font-semibold text-[#0b0f14] shadow-[0_0_24px_rgba(125,211,252,0.22)] transition-colors hover:bg-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 sm:w-auto"
+          >
+            <span>Open Vector Workspace</span>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+          <a
+            href="#models"
+            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border hairline bg-[#111720] px-6 text-sm font-medium text-slate-200 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b] hover:text-white sm:w-auto"
+          >
+            Explore Models &amp; Plans
+          </a>
+        </div>
+      </div>
+
+      <!-- Interactive UI Preview Mockup Card -->
+      <div class="mx-auto mt-14 max-w-4xl" data-parallax="0.035">
+        <div class="rounded-2xl border hairline bg-[#111720]/90 p-2 shadow-2xl shadow-black/50 backdrop-blur-sm">
+          <div id="preview-shell" data-incognito="true" class="preview-shell relative overflow-hidden rounded-xl border hairline bg-[#0b0f14]">
+            <!-- Stealth Drafting Grid Overlay -->
+            <div id="preview-grid" class="preview-grid-layer pointer-events-none absolute inset-0 opacity-100"></div>
+
+            <!-- 56px Mock Header -->
+            <div class="relative z-10 flex h-14 items-center justify-between gap-3 border-b hairline bg-[#0b0f14]/90 px-4">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/40 bg-[#161f2b]">
+                  <svg class="h-3.5 w-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6l8 13L20 6" />
+                  </svg>
+                </div>
+                <span id="preview-badge" class="inline-flex items-center gap-1.5 rounded-full border border-sky-300/35 bg-sky-400/10 px-2.5 py-1 text-xs font-medium text-sky-200 whitespace-nowrap">
+                  <span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span>
+                  Incognito &middot; Ephemeral session
+                </span>
+              </div>
+
+              <!-- Interactive Demo Toggle -->
+              <div class="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  id="preview-toggle-btn"
+                  class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-300/35 bg-[#161f2b] px-3 text-xs font-medium text-sky-200 transition-colors hover:border-sky-300/60 hover:bg-sky-400/15"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span id="preview-toggle-label">Preview Standard Mode</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Mock Body -->
+            <div class="relative z-10 flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
+              <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border hairline bg-[#161f2b]">
+                <svg id="preview-icon" class="h-5 w-5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </div>
+              <h2 id="preview-title" class="text-xl font-semibold tracking-tight text-white">Draft off the record.</h2>
+              <p id="preview-subtitle" class="mt-2 max-w-md text-sm text-slate-400">
+                Incognito sessions stay strictly in memory &mdash; never written to history or synced to Firestore.
+              </p>
+
+              <!-- Mock Composer -->
+              <div id="preview-composer" class="mt-7 flex w-full max-w-xl items-center justify-between gap-3 rounded-2xl border border-sky-300/30 bg-[#111720]/95 px-4 py-3 text-left shadow-lg shadow-black/30">
+                <span id="preview-placeholder" class="text-sm text-slate-400">Draft off the record&hellip;</span>
+                <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-300/20 text-sky-200">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m5 12 7-7 7 7" /><path d="M12 19V5" />
+                  </svg>
+                </span>
+              </div>
+              <p class="mt-3 font-mono text-[11px] text-slate-500">Interactive demo &middot; 56px header &middot; 800px centered column &middot; 76px rail / 288px overlay</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- 2. Core Features Grid -->
+    <section id="features" class="border-t hairline-subtle py-20 sm:py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="max-w-2xl">
+          <p class="font-mono text-xs uppercase tracking-widest text-sky-300">Core Features</p>
+          <h2 class="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Every tool you need, docked without reflow.</h2>
+          <p class="mt-4 text-base text-slate-400">
+            Zero-jank overlay drawers with hover/focus preloading keep your main conversation completely stationary while you work.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <!-- Artifact Canvas -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Artifact Canvas</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Side-by-side live workspace drawer for editing code, documents, and visual previews without losing your place in the thread.</p>
+          </div>
+
+          <!-- Notebook -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Notebook</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Structured notes with inline markdown rendering and error-boundary protection so research stays clean and readable.</p>
+          </div>
+
+          <!-- Serial Monitor -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Serial Monitor</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Real-time hardware and device stream viewer docked directly inside your workspace for debugging embedded workflows.</p>
+          </div>
+
+          <!-- Class Recorder -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Class Recorder</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Chunked audio transcription with an automatic retry state machine, in-memory retry blobs, and clean abort on close.</p>
+          </div>
+
+          <!-- Context Pins -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Context Pins</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Pin essential snippets, specs, and references so they remain in view across multi-turn conversations.</p>
+          </div>
+
+          <!-- Incognito Stealth Drafting -->
+          <div class="rounded-2xl border border-sky-300/30 bg-[#111720]/90 p-6 transition-colors hover:border-sky-300/55 hover:bg-[#161f2b]">
+            <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/35 bg-sky-400/10 text-sky-300">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Incognito Stealth Drafting</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">Zero-memory ephemeral sessions isolated from synced history with a distinct drafting-grid palette and instant teardown.</p>
+          </div>
+
+          <!-- Offline Resilience -->
+          <div class="rounded-2xl border hairline bg-[#111720]/80 p-6 transition-colors hover:border-sky-300/40 hover:bg-[#161f2b]/90 sm:col-span-2 lg:col-span-3">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex items-start gap-4">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-300/25 bg-[#161f2b] text-sky-300">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                </div>
+                <div>
+                  <h3 class="text-base font-semibold text-white">Offline Resilience</h3>
+                  <p class="mt-1 text-sm leading-relaxed text-slate-400">Layered React Error Boundaries, automatic draft &amp; attachment preservation on failed sends, and clean inline recovery when your connection drops &mdash; never a blank screen.</p>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 font-mono text-xs text-emerald-300 whitespace-nowrap">
+                Verified &middot; 1,665/1,665
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Models Section -->
+    <section id="models" class="border-t hairline-subtle py-20 sm:py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="max-w-2xl">
+          <p class="font-mono text-xs uppercase tracking-widest text-sky-300">Model Lineup</p>
+          <h2 class="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Three tiers tuned for every workflow.</h2>
+          <p class="mt-4 text-base text-slate-400">Switch models right from the composer with clear tier gating and fast, predictable routing.</p>
+        </div>
+
+        <div class="mt-12 grid gap-6 lg:grid-cols-3">
+          <!-- Vector Nexus -->
+          <div class="flex flex-col rounded-2xl border hairline bg-[#111720]/85 p-7">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-semibold text-white">Vector Nexus</h3>
+              <span class="rounded-full border hairline bg-[#161f2b] px-2.5 py-0.5 text-xs font-medium text-slate-300">Balanced</span>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-slate-400">Everyday reasoning and fast synthesis built for structured answers, code explanations, and crisp writing.</p>
+            <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Balanced speed &amp; depth</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Full Artifact Canvas &amp; Context Pins</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Incognito stealth drafting support</li>
+            </ul>
+          </div>
+
+          <!-- Vector Hyperion -->
+          <div class="flex flex-col rounded-2xl border border-sky-300/45 bg-gradient-to-b from-[#161f2b] to-[#111720] p-7 shadow-[0_0_40px_rgba(125,211,252,0.08)]">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-semibold text-white">Vector Hyperion</h3>
+              <span class="rounded-full border border-sky-300/40 bg-sky-400/15 px-2.5 py-0.5 text-xs font-medium text-sky-200">Flagship</span>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-slate-300">Deep flagship reasoning tier unlocking Vector&rsquo;s specialized workspace tools and priority engine routing.</p>
+            <ul class="mt-6 space-y-2.5 text-sm text-slate-200">
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Unlocks Class Recorder &amp; Notebook</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Unlocks Serial Monitor &amp; advanced tools</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Priority routing &amp; higher quotas</li>
+            </ul>
+          </div>
+
+          <!-- Vector Neuro -->
+          <div class="flex flex-col rounded-2xl border hairline bg-[#111720]/85 p-7">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-semibold text-white">Vector Neuro</h3>
+              <span class="rounded-full border hairline bg-[#161f2b] px-2.5 py-0.5 text-xs font-medium text-slate-300">Low Latency</span>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-slate-400">Ultra-responsive model designed for rapid iteration, quick drafts, and snappy command-line or note lookups.</p>
+            <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Instant time-to-first-token</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Ideal for rapid drafts &amp; edits</li>
+              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span> Seamless fallback &amp; retry resilience</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Plans & Pricing Section -->
+    <section id="plans" class="border-t hairline-subtle py-20 sm:py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="max-w-2xl">
+          <p class="font-mono text-xs uppercase tracking-widest text-sky-300">Plans &amp; Pricing</p>
+          <h2 class="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Simple access built to scale with you.</h2>
+          <p class="mt-4 text-base text-slate-400">Final pricing will be published at launch. Reserve early interest by opening Vector Workspace below.</p>
+        </div>
+
+        <div class="mt-12 grid gap-6 lg:grid-cols-3">
+          <!-- Free / Standard -->
+          <div class="flex flex-col rounded-2xl border hairline bg-[#111720]/85 p-7">
+            <h3 class="text-lg font-semibold text-white">Free / Standard</h3>
+            <p class="mt-1 text-sm text-slate-400">For everyday drafting &amp; private sessions</p>
+            <div class="mt-6 flex items-baseline gap-1">
+              <span class="text-3xl font-bold text-white">$0</span>
+              <span class="text-sm text-slate-400">/ month</span>
+            </div>
+            <ul class="mt-7 flex-1 space-y-3 text-sm text-slate-300">
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Core chat workspace</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Incognito stealth drafting</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Artifact Canvas</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Context Pins</li>
+            </ul>
+            <button
+              type="button"
+              data-open-modal
+              class="mt-8 inline-flex h-10 w-full items-center justify-center rounded-full border hairline bg-[#161f2b] px-4 text-sm font-medium text-slate-100 transition-colors hover:border-sky-300/50 hover:bg-sky-400/15 hover:text-white"
+            >
+              Try Vector
+            </button>
+          </div>
+
+          <!-- Hyperion -->
+          <div class="flex flex-col rounded-2xl border border-sky-300/50 bg-[#161f2b] p-7 shadow-[0_0_40px_rgba(125,211,252,0.08)]">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-semibold text-white">Hyperion</h3>
+              <span class="rounded-full border border-sky-300/40 bg-sky-400/15 px-2.5 py-0.5 text-xs font-medium text-sky-200">Recommended</span>
+            </div>
+            <p class="mt-1 text-sm text-slate-300">Full access to specialized tools</p>
+            <div class="mt-6 flex items-baseline gap-1">
+              <span class="text-3xl font-bold text-white">TBA</span>
+              <span class="text-sm text-slate-400">at launch</span>
+            </div>
+            <ul class="mt-7 flex-1 space-y-3 text-sm text-slate-200">
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Everything in Free / Standard</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Class Recorder with retry state machine</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Notebook &amp; Serial Monitor</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Higher quotas &amp; priority routing</li>
+            </ul>
+            <button
+              type="button"
+              data-open-modal
+              class="mt-8 inline-flex h-10 w-full items-center justify-center rounded-full border border-sky-300/60 bg-sky-300 px-4 text-sm font-semibold text-[#0b0f14] transition-colors hover:bg-sky-200"
+            >
+              Launch Workspace
+            </button>
+          </div>
+
+          <!-- Team / Admin -->
+          <div class="flex flex-col rounded-2xl border hairline bg-[#111720]/85 p-7">
+            <h3 class="text-lg font-semibold text-white">Team / Admin</h3>
+            <p class="mt-1 text-sm text-slate-400">Governance &amp; operational visibility</p>
+            <div class="mt-6 flex items-baseline gap-1">
+              <span class="text-3xl font-bold text-white">Custom</span>
+              <span class="text-sm text-slate-400">for teams</span>
+            </div>
+            <ul class="mt-7 flex-1 space-y-3 text-sm text-slate-300">
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Centralized Admin dashboard</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Explicit region oversight</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Live-sync status monitoring</li>
+              <li class="flex items-center gap-2.5"><span class="text-sky-300">&#10003;</span> Role &amp; tier management</li>
+            </ul>
+            <button
+              type="button"
+              data-open-modal
+              class="mt-8 inline-flex h-10 w-full items-center justify-center rounded-full border hairline bg-[#161f2b] px-4 text-sm font-medium text-slate-100 transition-colors hover:border-sky-300/50 hover:bg-sky-400/15 hover:text-white"
+            >
+              Open Vector Workspace
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Launch Roadmap & Timeline -->
+    <section id="roadmap" class="border-t hairline-subtle py-20 sm:py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <div class="max-w-2xl">
+          <p class="font-mono text-xs uppercase tracking-widest text-sky-300">Launch Roadmap</p>
+          <h2 class="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">From precision architecture to public launch.</h2>
+        </div>
+
+        <div class="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-2xl border hairline bg-[#111720]/85 p-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">Complete</span>
+            <p class="mt-4 font-mono text-xs text-slate-500">Phase 1</p>
+            <h3 class="mt-1 text-base font-semibold text-white">Core Architecture &amp; 56px/800px Layout</h3>
+            <p class="mt-2 text-sm text-slate-400">Aligned headers, 76px collapsed rail, 288px overlay sidebar, and hover/focus preloading.</p>
+          </div>
+
+          <div class="rounded-2xl border hairline bg-[#111720]/85 p-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">Complete</span>
+            <p class="mt-4 font-mono text-xs text-slate-500">Phase 2</p>
+            <h3 class="mt-1 text-base font-semibold text-white">Incognito Stealth Drafting &amp; Class Recorder Retry</h3>
+            <p class="mt-2 text-sm text-slate-400">Dedicated drafting palette, 320ms crossfade, chunk retry state machine, and clean abort logic.</p>
+          </div>
+
+          <div class="rounded-2xl border hairline bg-[#111720]/85 p-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">Complete</span>
+            <p class="mt-4 font-mono text-xs text-slate-500">Phase 3</p>
+            <h3 class="mt-1 text-base font-semibold text-white">Offline Resilience &amp; Deep QA Proofs</h3>
+            <p class="mt-2 text-sm text-slate-400">Error boundaries, draft preservation, and 1,665/1,665 automated tier checks passing.</p>
+          </div>
+
+          <div class="rounded-2xl border border-sky-300/40 bg-[#161f2b] p-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-300/35 bg-sky-400/10 px-2.5 py-0.5 text-xs font-medium text-sky-200">Coming Soon</span>
+            <p class="mt-4 font-mono text-xs text-sky-300/80">Phase 4 &middot; Target Q1 2027</p>
+            <h3 class="mt-1 text-base font-semibold text-white">Public Launch</h3>
+            <p class="mt-2 text-sm text-slate-300">Final production cutover, live pricing reveal, and open access to Vector Workspace.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. FAQ Section -->
+    <section id="faq" class="border-t hairline-subtle py-20 sm:py-24">
+      <div class="mx-auto max-w-3xl px-4 sm:px-6">
+        <div class="text-center">
+          <p class="font-mono text-xs uppercase tracking-widest text-sky-300">FAQ</p>
+          <h2 class="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Essential info before launch.</h2>
+        </div>
+
+        <div class="mt-10 divide-y divide-slate-800/80 rounded-2xl border hairline bg-[#111720]/85">
+          <!-- Q1 -->
+          <div class="faq-item" data-open="true">
+            <button type="button" class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-sm font-medium text-white hover:text-sky-200 sm:text-base">
+              <span>When is Vector Workspace launching?</span>
+              <svg class="faq-chevron h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-400">
+                Vector Workspace is currently in its final pre-launch stage with a target public launch window of <strong class="text-slate-200">Q1 2027</strong>. Core engineering, Incognito drafting, and automated proofs are complete.
+              </div>
+            </div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-sm font-medium text-white hover:text-sky-200 sm:text-base">
+              <span>How does Incognito privacy work?</span>
+              <svg class="faq-chevron h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-400">
+                Incognito switches the workspace into an isolated charcoal-slate drafting mode. Messages stay strictly in memory, are never saved to your history or synced to Firestore, and are torn down cleanly when you click Exit Incognito.
+              </div>
+            </div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-sm font-medium text-white hover:text-sky-200 sm:text-base">
+              <span>What happens if I lose internet while chatting?</span>
+              <svg class="faq-chevron h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-400">
+                Vector catches offline and network failures gracefully. Your workspace stays interactive, your draft text and attachments are automatically preserved in the composer, and an inline retry banner lets you resend once you&rsquo;re back online.
+              </div>
+            </div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-sm font-medium text-white hover:text-sky-200 sm:text-base">
+              <span>Which models and tools are included in Hyperion?</span>
+              <svg class="faq-chevron h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-400">
+                Hyperion is the flagship tier unlocking deep reasoning routing, higher quotas, and full access to specialized drawers including <strong class="text-slate-200">Class Recorder</strong>, <strong class="text-slate-200">Notebook</strong>, and <strong class="text-slate-200">Serial Monitor</strong>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 7. Footer -->
+  <footer class="relative z-10 border-t hairline bg-[#0b0f14]/90 py-10">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:px-6">
+      <div class="flex flex-col items-center gap-2 sm:items-start">
+        <div class="flex items-center gap-2">
+          <span class="flex h-6 w-6 items-center justify-center rounded-md border border-sky-300/30 bg-[#161f2b]">
+            <svg class="h-3.5 w-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l8 13L20 6" />
+            </svg>
+          </span>
+          <span class="text-sm font-semibold text-white">Vector Workspace</span>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-200">
+          <span class="h-1.5 w-1.5 rounded-full bg-amber-300"></span>
+          Status: Still in Production
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-400">
+        <a href="#features" class="hover:text-sky-200">Features</a>
+        <a href="#models" class="hover:text-sky-200">Models</a>
+        <a href="#plans" class="hover:text-sky-200">Plans</a>
+        <a href="#roadmap" class="hover:text-sky-200">Launch Roadmap</a>
+        <button type="button" data-open-modal class="font-medium text-sky-300 hover:text-sky-200">Open Vector Workspace</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- "Still in Production" Modal Dialog -->
+  <div
+    id="production-modal"
+    data-open="false"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-title"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-[#05080c]/75 p-4 backdrop-blur-sm"
+  >
+    <div class="modal-card w-full max-w-md rounded-2xl border hairline bg-[#111720] p-6 shadow-2xl shadow-black/60 sm:p-7">
+      <div class="mb-4 flex items-center justify-between">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/35 bg-sky-400/10 text-sky-300">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+        <button
+          type="button"
+          id="modal-close-x"
+          aria-label="Close dialog"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full border hairline bg-[#161f2b] text-slate-400 transition-colors hover:text-white"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <h2 id="modal-title" class="text-xl font-semibold tracking-tight text-white">Still in Production</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-300">
+        Vector Workspace is currently undergoing final pre-launch checks and will be available soon. Leave your email below to be notified the moment we go live.
+      </p>
+
+      <!-- Waitlist Form -->
+      <form id="waitlist-form" class="mt-5 space-y-3">
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="email"
+            id="waitlist-email"
+            required
+            placeholder="you@domain.com"
+            class="h-10 flex-1 rounded-xl border hairline bg-[#0b0f14] px-3.5 text-sm text-white placeholder-slate-500 focus:border-sky-300/60 focus:outline-none focus:ring-2 focus:ring-sky-300/20"
+          />
+          <button
+            type="submit"
+            class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-300/50 bg-sky-400/20 px-4 text-sm font-medium text-sky-100 transition-colors hover:bg-sky-400/30"
+          >
+            Notify me
+          </button>
+        </div>
+        <p id="waitlist-feedback" class="hidden text-xs font-medium text-emerald-300">
+          You&rsquo;re on the list! We&rsquo;ll reach out when Vector Workspace launches.
+        </p>
+      </form>
+
+      <div class="mt-6 flex justify-end border-t hairline-subtle pt-4">
+        <button
+          type="button"
+          id="modal-close-btn"
+          class="inline-flex h-9 items-center justify-center rounded-full border hairline bg-[#161f2b] px-5 text-sm font-medium text-slate-200 transition-colors hover:border-sky-300/40 hover:text-white"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Modal logic ("Still in Production")
+    const modal = document.getElementById('production-modal');
+    const openButtons = document.querySelectorAll('[data-open-modal]');
+    const closeBtn = document.getElementById('modal-close-btn');
+    const closeX = document.getElementById('modal-close-x');
+    const waitlistForm = document.getElementById('waitlist-form');
+    const waitlistEmail = document.getElementById('waitlist-email');
+    const waitlistFeedback = document.getElementById('waitlist-feedback');
+
+    function openModal() {
+      modal.setAttribute('data-open', 'true');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => waitlistEmail.focus(), 80);
+    }
+
+    function closeModal() {
+      modal.setAttribute('data-open', 'false');
+      document.body.style.overflow = '';
+    }
+
+    openButtons.forEach((btn) => btn.addEventListener('click', openModal));
+    closeBtn.addEventListener('click', closeModal);
+    closeX.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.getAttribute('data-open') === 'true') {
+        closeModal();
+      }
+    });
+
+    waitlistForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!waitlistEmail.value.trim()) return;
+      waitlistFeedback.classList.remove('hidden');
+      waitlistEmail.value = '';
+    });
+
+    // Interactive Preview Card toggle (Incognito <-> Standard)
+    const previewShell = document.getElementById('preview-shell');
+    const previewGrid = document.getElementById('preview-grid');
+    const previewToggleBtn = document.getElementById('preview-toggle-btn');
+    const previewToggleLabel = document.getElementById('preview-toggle-label');
+    const previewBadge = document.getElementById('preview-badge');
+    const previewTitle = document.getElementById('preview-title');
+    const previewSubtitle = document.getElementById('preview-subtitle');
+    const previewPlaceholder = document.getElementById('preview-placeholder');
+
+    previewToggleBtn.addEventListener('click', () => {
+      const isIncognito = previewShell.getAttribute('data-incognito') === 'true';
+      if (isIncognito) {
+        previewShell.setAttribute('data-incognito', 'false');
+        previewShell.style.backgroundColor = '#111720';
+        previewGrid.style.opacity = '0';
+        previewBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>Standard &middot; History synced';
+        previewBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-200 whitespace-nowrap';
+        previewTitle.textContent = 'Ready when you are.';
+        previewSubtitle.textContent = 'Standard sessions sync seamlessly across your account with full tool drawers docked alongside.';
+        previewPlaceholder.textContent = 'Ask Vector anything…';
+        previewToggleLabel.textContent = 'Preview Incognito Mode';
+      } else {
+        previewShell.setAttribute('data-incognito', 'true');
+        previewShell.style.backgroundColor = '#0b0f14';
+        previewGrid.style.opacity = '1';
+        previewBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span>Incognito &middot; Ephemeral session';
+        previewBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-sky-300/35 bg-sky-400/10 px-2.5 py-1 text-xs font-medium text-sky-200 whitespace-nowrap';
+        previewTitle.textContent = 'Draft off the record.';
+        previewSubtitle.textContent = 'Incognito sessions stay strictly in memory — never written to history or synced to Firestore.';
+        previewPlaceholder.textContent = 'Draft off the record…';
+        previewToggleLabel.textContent = 'Preview Standard Mode';
+      }
+    });
+
+    // FAQ Accordion
+    document.querySelectorAll('.faq-trigger').forEach((trigger) => {
+      trigger.addEventListener('click', () => {
+        const item = trigger.closest('.faq-item');
+        const isOpen = item.getAttribute('data-open') === 'true';
+        item.setAttribute('data-open', isOpen ? 'false' : 'true');
+      });
+    });
+  </script>
+
+  <script>
+    // Lightweight scroll parallax. Uses one animation frame per paint and
+    // respects the visitor's reduced-motion preference.
+    (() => {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const layers = Array.from(document.querySelectorAll('[data-parallax]'));
+      if (!layers.length || reduceMotion.matches) return;
+
+      let scheduled = false;
+      const updateParallax = () => {
+        const scrollY = window.scrollY || window.pageYOffset;
+        for (const layer of layers) {
+          const speed = Number(layer.dataset.parallax) || 0;
+          const rect = layer.getBoundingClientRect();
+          // Keep movement subtle and bounded so the effect never feels jumpy.
+          const offset = Math.max(-90, Math.min(90, (scrollY - (scrollY + rect.top)) * speed));
+          layer.style.setProperty('--parallax-y', `${offset.toFixed(1)}px`);
+        }
+        scheduled = false;
+      };
+
+      const requestUpdate = () => {
+        if (!scheduled) {
+          scheduled = true;
+          window.requestAnimationFrame(updateParallax);
+        }
+      };
+
+      window.addEventListener('scroll', requestUpdate, { passive: true });
+      window.addEventListener('resize', requestUpdate, { passive: true });
+      reduceMotion.addEventListener?.('change', event => {
+        if (event.matches) {
+          layers.forEach(layer => layer.style.removeProperty('--parallax-y'));
+        } else {
+          requestUpdate();
+        }
+      });
+      requestUpdate();
+    })();
+  </script>
+
+</body>
+</html>
